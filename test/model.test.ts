@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { unzipSync, strFromU8 } from 'fflate';
 import Module, { type ManifoldToplevel } from 'manifold-3d';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { to3mf, toStl } from '../src/core/exporters';
 import { areaWidthMeters, mercatorX, mercatorY, simplifyLine, tilesFor } from '../src/core/geo';
+import { parseFont, placeLabel, shapeLabel, unsupportedCharacters } from '../src/core/label';
 import { buildModel, maxRoadRank } from '../src/core/model';
 import type { MapFeatures, MeshData, ModelOptions } from '../src/core/types';
 
@@ -94,6 +96,46 @@ describe('buildModel', () => {
     const model = buildModel(wasm, sea, options);
     expect(model.land.indices.length).toBe(0);
     expect(volume(model.solid)).toBeCloseTo(8000 * 1.6, 0);
+  });
+});
+
+describe('label', () => {
+  const fonts = ['latin', 'latin-ext', 'cyrillic'].map((subset) => {
+    const file = readFileSync(`node_modules/@fontsource/oswald/files/oswald-${subset}-700-normal.woff`);
+    return parseFont(new Uint8Array(file).buffer);
+  });
+
+  it('covers accents and falls back between font files', () => {
+    expect(unsupportedCharacters('A Coruña · Łódź · Москва', fonts)).toEqual([]);
+    expect(unsupportedCharacters('東京', fonts)).toEqual(['東', '京']);
+    expect(shapeLabel('  ', 8, fonts)).toBeUndefined();
+  });
+
+  it('always stays inside the piece', () => {
+    for (const shape of ['rectangle', 'circle'] as const) {
+      for (const text of ['Lugo', 'Las Palmas de Gran Canaria']) {
+        for (const [u, v] of [[0, 0], [1, 1], [0.5, 0.5], [-3, 9], [0.5, 1]]) {
+          const piece = { ...options, shape, frame: true };
+          const label = placeLabel(shapeLabel(text, 12, fonts)!, u, v, piece, 3);
+          const cornerX = Math.abs(label.x - 50) + label.width / 2;
+          const cornerY = Math.abs(label.y - 40) + label.height / 2;
+          const limit = 1 + 1e-6;
+          if (shape === 'circle') expect(Math.hypot(cornerX / 45, cornerY / 35)).toBeLessThanOrEqual(limit);
+          else expect(Math.max(cornerX / 45, cornerY / 35)).toBeLessThanOrEqual(limit);
+        }
+      }
+    }
+  });
+
+  it('engraves the text on a plaque, even over water', () => {
+    const label = placeLabel(shapeLabel('Ávila', 8, fonts)!, 0.2, 0.5, options, 3);
+    const plain = buildModel(wasm, features, options);
+    const model = buildModel(wasm, features, { ...options, label });
+    const added = (volume(model.land) - volume(plain.land)) / options.landThickness;
+    const plaque = label.width * label.height;
+    expect(added).toBeGreaterThan(plaque * 0.4);
+    expect(added).toBeLessThan(plaque * 0.9);
+    expect(Object.values(model).every(isWatertight)).toBe(true);
   });
 });
 

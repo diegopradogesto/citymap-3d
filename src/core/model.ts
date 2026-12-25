@@ -8,7 +8,10 @@ const MIN_WALL = 0.42;
 /** Loose islands smaller than this (mm²) are discarded. */
 const MIN_ISLAND = 0.8;
 const LINE_TOLERANCE = 0.03;
+const TOUCH_TOLERANCE = 0.01;
 const WATERWAY_WIDTH = 0.8;
+/** Clear gap that sets the label apart from the surrounding blocks. */
+const LABEL_GAP = 0.8;
 /** Contours merged at once, to keep memory in check on dense cities. */
 const CONTOURS_PER_BATCH = 4000;
 
@@ -85,9 +88,22 @@ export function buildModel(wasm: ManifoldToplevel, features: MapFeatures, option
   );
 
   const dry = canvas.subtract(water);
-  const land = printable(wasm, dry.subtract(roads)).add(frame);
+  let land = printable(wasm, dry.subtract(roads)).add(frame);
   // Bridges come from joining the streets back over the water.
-  const streets = printable(wasm, dry).add(roads).add(land);
+  let streets = printable(wasm, dry).add(roads).add(land);
+
+  if (options.label) {
+    const { contours, width: w, height: h, x, y } = options.label;
+    const plaque = CrossSection.square([w, h], true).translate([x, y]);
+    const surroundings = plaque.offset(LABEL_GAP, 'Miter');
+    const letters = CrossSection.nonZero(contours).translate([x, y]);
+    // The letters are cut down to street level, so they show in the street colour.
+    land = printable(wasm, land.subtract(surroundings)).add(frame).add(plaque.subtract(letters));
+    streets = streets.add(surroundings.intersect(plate));
+  }
+
+  // Dissolves blocks that touch at a single edge, which slicers report as non-manifold.
+  land = land.simplify(TOUCH_TOLERANCE);
 
   const waterTop = options.waterThickness;
   const roadTop = waterTop + options.roadThickness;

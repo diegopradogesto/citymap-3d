@@ -12,6 +12,15 @@ export interface Area {
 export type Shape = 'rectangle' | 'circle';
 export type RoadDetail = 'auto' | 'all' | 'main' | 'avenues';
 
+/** Text engraved on a plaque: contours relative to its centre, which sits at `x`,`y` mm from the bottom left. */
+export interface Label {
+  contours: Line[];
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+}
+
 export interface ModelOptions {
   /** Outer size of the piece, in mm. */
   width: number;
@@ -25,6 +34,7 @@ export interface ModelOptions {
   waterThickness: number;
   roadThickness: number;
   landThickness: number;
+  label?: Label;
 }
 
 export interface Road {

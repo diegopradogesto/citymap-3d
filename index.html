@@ -9,7 +9,7 @@
   <body>
     <main id="stage">
       <div id="map"></div>
-      <div id="selection" aria-hidden="true"><span id="scale"></span></div>
+      <div id="selection" aria-hidden="true"><span id="scale"></span><div id="label" hidden></div></div>
       <div id="preview" hidden></div>
       <button id="back" type="button" hidden>← Volver al mapa</button>
     </main>
@@ -50,6 +50,29 @@
             <option value="avenues">Solo grandes avenidas</option>
           </select>
         </label>
+        <fieldset class="stack">
+          <legend>Rótulo</legend>
+          <label>Nombre<input name="labelText" maxlength="40" placeholder="Sin rótulo" autocomplete="off" /></label>
+          <div class="columns">
+            <label>
+              Zona
+              <select name="labelPosition">
+                <option value="0,0">Arriba, izquierda</option>
+                <option value="0.5,0">Arriba, centro</option>
+                <option value="1,0">Arriba, derecha</option>
+                <option value="0,0.5">Centro, izquierda</option>
+                <option value="0.5,0.5">Centro</option>
+                <option value="1,0.5">Centro, derecha</option>
+                <option value="0,1">Abajo, izquierda</option>
+                <option value="0.5,1" selected>Abajo, centro</option>
+                <option value="1,1">Abajo, derecha</option>
+                <option value="custom" hidden>Donde lo he dejado</option>
+              </select>
+            </label>
+            <label>Letra (mm)<input name="labelSize" type="number" min="4" max="40" step="0.5" value="8" required /></label>
+          </div>
+          <p id="label-help" hidden>También puedes arrastrarlo sobre el mapa.</p>
+        </fieldset>
         <label class="check"><input name="frame" type="checkbox" checked /> Marco alrededor</label>
         <fieldset class="columns three">
           <legend>Colores</legend>

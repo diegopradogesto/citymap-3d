@@ -5,6 +5,7 @@ import './style.css';
 import { to3mf, toStl } from './core/exporters';
 import { areaWidthMeters, mercatorX, mercatorY } from './core/geo';
 import type { Area, CityModel, ModelOptions, RoadDetail, Shape } from './core/types';
+import { createLabel, drawLabel } from './label-editor';
 import { Preview, type Palette } from './preview';
 import type { WorkerRequest, WorkerResponse } from './worker';
 
@@ -36,6 +37,10 @@ map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
 map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
 
+/** Centre of the label, 0..1 from the top left of the piece. */
+let labelPosition = { u: 0.5, v: 1 };
+let labelRequest = 0;
+let generation = 0;
 let preview: Preview | undefined;
 let worker: Worker | undefined;
 let result: { model: CityModel; fileName: string } | undefined;
@@ -91,6 +96,35 @@ function updateScale(): void {
   byId('scale').textContent = `${kilometers.toLocaleString('es', { maximumSignificantDigits: 2 })} km de ancho`;
 }
 
+function requestLabel(options: ModelOptions) {
+  const data = new FormData(settings);
+  return createLabel(String(data.get('labelText')), Number(data.get('labelSize')), labelPosition, options);
+}
+
+async function updateLabel(): Promise<void> {
+  const request = ++labelRequest;
+  const options = readOptions();
+  if (!settings.checkValidity()) return;
+  try {
+    const label = await requestLabel(options);
+    // A later change may have finished first.
+    if (request !== labelRequest) return;
+    drawLabel(byId('label'), label, options);
+    byId('label-help').hidden = !label;
+  } catch (error) {
+    if (request !== labelRequest) return;
+    drawLabel(byId('label'), undefined, options);
+    setStatus((error as Error).message, true);
+  }
+}
+
+function applyPalette(): void {
+  const palette = readPalette();
+  selection.style.setProperty('--label-land', palette.land);
+  selection.style.setProperty('--label-roads', palette.roads);
+  preview?.setPalette(palette);
+}
+
 function setStatus(message: string, isError = false): void {
   const status = byId('status');
   status.textContent = message;
@@ -104,6 +138,7 @@ function showPreview(visible: boolean): void {
 
 /** Cancels any running job and drops a model that no longer matches what is on screen. */
 function discardModel(): void {
+  generation++;
   worker?.terminate();
   worker = undefined;
   generateButton.disabled = false;
@@ -114,13 +149,24 @@ function discardModel(): void {
   showPreview(false);
 }
 
-function generate(): void {
+async function generate(): Promise<void> {
   discardModel();
+  const current = generation;
   const options = readOptions();
+  const area = selectedArea();
   const { lat, lng } = map.getCenter();
   const fileName = `citymap_${lat.toFixed(4)}_${lng.toFixed(4)}`;
   generateButton.disabled = true;
   setStatus('Preparando…');
+
+  try {
+    options.label = await requestLabel(options);
+  } catch (error) {
+    if (current !== generation) return;
+    generateButton.disabled = false;
+    return setStatus((error as Error).message, true);
+  }
+  if (current !== generation) return;
 
   const job = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   worker = job;
@@ -149,7 +195,7 @@ function generate(): void {
     setStatus('Modelo listo.');
     stage.scrollIntoView({ block: 'nearest' });
   };
-  job.postMessage({ area: selectedArea(), options } satisfies WorkerRequest);
+  job.postMessage({ area, options } satisfies WorkerRequest);
 }
 
 function colorChangeHelp({ waterThickness, roadThickness }: ModelOptions): string {
@@ -195,13 +241,47 @@ byId('search').addEventListener('submit', async (event) => {
 });
 
 settings.addEventListener('input', (event) => {
-  if ((event.target as HTMLInputElement).type === 'color') return preview?.setPalette(readPalette());
+  if ((event.target as HTMLInputElement).type === 'color') return applyPalette();
+  const position = String(new FormData(settings).get('labelPosition'));
+  if (position !== 'custom') {
+    const [u, v] = position.split(',').map(Number);
+    labelPosition = { u, v };
+  }
   discardModel();
   layoutSelection();
+  void updateLabel();
 });
 settings.addEventListener('submit', (event) => {
   event.preventDefault();
-  generate();
+  void generate();
+});
+
+const labelElement = byId('label');
+labelElement.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  labelElement.setPointerCapture(event.pointerId);
+  const box = selection.getBoundingClientRect();
+  const label = labelElement.getBoundingClientRect();
+  // Keep the point that was grabbed under the pointer.
+  const grabX = event.clientX - (label.left + label.width / 2);
+  const grabY = event.clientY - (label.top + label.height / 2);
+  discardModel();
+  const move = ({ clientX, clientY }: PointerEvent) => {
+    labelPosition = {
+      u: (clientX - grabX - box.left - selection.clientLeft) / selection.clientWidth,
+      v: (clientY - grabY - box.top - selection.clientTop) / selection.clientHeight,
+    };
+    (settings.elements.namedItem('labelPosition') as HTMLSelectElement).value = 'custom';
+    void updateLabel();
+  };
+  const stop = () => {
+    labelElement.removeEventListener('pointermove', move);
+    labelElement.removeEventListener('pointerup', stop);
+    labelElement.removeEventListener('pointercancel', stop);
+  };
+  labelElement.addEventListener('pointermove', move);
+  labelElement.addEventListener('pointerup', stop);
+  labelElement.addEventListener('pointercancel', stop);
 });
 
 byId('back').addEventListener('click', () => showPreview(false));
@@ -222,6 +302,8 @@ byId('download-3mf').addEventListener('click', () => {
 
 map.on('move', updateScale);
 map.on('movestart', () => {
-  if (result || worker) discardModel();
+  if (result || generateButton.disabled) discardModel();
 });
 new ResizeObserver(layoutSelection).observe(stage);
+applyPalette();
+void updateLabel();
