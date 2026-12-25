@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Citymap: imprime tu ciudad en 3D</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="stage">
+      <div id="map"></div>
+      <div id="selection" aria-hidden="true"><span id="scale"></span></div>
+      <div id="preview" hidden></div>
+      <button id="back" type="button" hidden>← Volver al mapa</button>
+    </main>
+
+    <aside>
+      <header>
+        <h1>Citymap</h1>
+        <p>Encuadra una zona y conviértela en un relieve listo para imprimir en 3D.</p>
+      </header>
+
+      <form id="search">
+        <label for="query">Buscar un lugar</label>
+        <div class="row">
+          <input id="query" type="search" placeholder="Ciudad, barrio o dirección" required />
+          <button type="submit">Buscar</button>
+        </div>
+      </form>
+
+      <form id="settings">
+        <fieldset class="columns">
+          <legend>Tamaño de la pieza</legend>
+          <label>Ancho (mm)<input name="width" type="number" min="40" max="400" value="150" required /></label>
+          <label>Alto (mm)<input name="height" type="number" min="40" max="400" value="150" required /></label>
+        </fieldset>
+        <label>
+          Forma
+          <select name="shape">
+            <option value="rectangle">Rectangular</option>
+            <option value="circle">Redonda</option>
+          </select>
+        </label>
+        <label>
+          Calles
+          <select name="roadDetail">
+            <option value="auto">Automático según la escala</option>
+            <option value="all">Todas</option>
+            <option value="main">Solo las principales</option>
+            <option value="avenues">Solo grandes avenidas</option>
+          </select>
+        </label>
+        <label class="check"><input name="frame" type="checkbox" checked /> Marco alrededor</label>
+        <fieldset class="columns three">
+          <legend>Colores</legend>
+          <label>Agua<input name="waterColor" type="color" value="#2f5d7c" /></label>
+          <label>Calles<input name="roadsColor" type="color" value="#f3efe6" /></label>
+          <label>Manzanas<input name="landColor" type="color" value="#c79a63" /></label>
+        </fieldset>
+        <details>
+          <summary>Ajustes avanzados</summary>
+          <label>
+            Grosor de las calles
+            <input name="roadScale" type="range" min="0.6" max="2" step="0.1" value="1" />
+          </label>
+          <fieldset class="columns three">
+            <legend>Espesor por nivel (mm)</legend>
+            <label>Agua<input name="waterThickness" type="number" min="0.6" max="10" step="0.2" value="1.6" required /></label>
+            <label>Calles<input name="roadThickness" type="number" min="0.2" max="10" step="0.2" value="0.8" required /></label>
+            <label>Manzanas<input name="landThickness" type="number" min="0.2" max="10" step="0.2" value="1.2" required /></label>
+          </fieldset>
+        </details>
+        <button id="generate" class="primary" type="submit">Crear modelo 3D</button>
+      </form>
+
+      <p id="status" role="status"></p>
+
+      <section id="downloads" hidden>
+        <button id="download-stl" class="primary" type="button">Descargar STL</button>
+        <p id="stl-help"></p>
+        <button id="download-3mf" type="button">Descargar 3MF multicolor</button>
+        <p>Tres partes ya alineadas, para impresoras con cambio automático de filamento.</p>
+      </section>
+
+      <p id="credits">
+        Datos © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>, servidos por
+        <a href="https://openfreemap.org">OpenFreeMap</a>.
+      </p>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
