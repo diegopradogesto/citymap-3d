@@ -28,7 +28,7 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     wasm.setup();
     post({ type: 'progress', message: 'Construyendo el modelo 3D…' });
     const model = buildModel(wasm, features, data.options);
-    const buffers = Object.values(model).flatMap((mesh) => [mesh.positions.buffer, mesh.indices.buffer]);
+    const buffers = [...Object.values(model.levels), ...(model.printed ? [model.printed] : [])].flatMap((mesh) => [mesh.positions.buffer, mesh.indices.buffer]);
     post({ type: 'done', model }, buffers);
   } catch (error) {
     console.error(error);

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { CityModel, MeshData } from './core/types';
+import type { CityModel, Level, MeshData } from './core/types';
 
-export type Level = 'water' | 'roads' | 'land';
+const LEVELS: Level[] = ['water', 'parks', 'roads', 'land'];
 export type Palette = Record<Level, string>;
 
 export class Preview {
@@ -21,6 +21,7 @@ export class Preview {
     const material = (color: string) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85 });
     this.materials = {
       water: material(palette.water),
+      parks: material(palette.parks),
       roads: material(palette.roads),
       land: material(palette.land),
     };
@@ -36,8 +37,8 @@ export class Preview {
 
   show(model: CityModel, width: number, height: number): void {
     this.clear();
-    for (const level of ['water', 'roads', 'land'] as const) {
-      this.group.add(new THREE.Mesh(geometryOf(model[level]), this.materials[level]));
+    for (const level of LEVELS) {
+      this.group.add(new THREE.Mesh(geometryOf(model.levels[level]), this.materials[level]));
     }
     this.group.position.set(-width / 2, -height / 2, 0);
     const distance = Math.max(width, height) * 1.75;
@@ -48,7 +49,7 @@ export class Preview {
   }
 
   setPalette(palette: Palette): void {
-    for (const level of ['water', 'roads', 'land'] as const) this.materials[level].color.set(palette[level]);
+    for (const level of LEVELS) this.materials[level].color.set(palette[level]);
     this.render();
   }
 

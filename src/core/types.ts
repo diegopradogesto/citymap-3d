@@ -10,6 +10,11 @@ export interface Area {
 }
 
 export type Shape = 'rectangle' | 'circle';
+/** `print`: everything 3D printed. `hybrid`: cut sheets plus printed blocks. `cut`: only cut sheets. */
+export type Build = 'print' | 'hybrid' | 'cut';
+/** `relief` raises each block by the average height of its buildings. */
+export type BlockStyle = 'flat' | 'relief' | 'buildings';
+export type Level = 'water' | 'parks' | 'roads' | 'land';
 export type RoadDetail = 'auto' | 'all' | 'main' | 'avenues';
 
 /** Text engraved on a plaque: contours relative to its centre, which sits at `x`,`y` mm from the bottom left. */
@@ -22,6 +27,7 @@ export interface Label {
 }
 
 export interface ModelOptions {
+  build: Build;
   /** Outer size of the piece, in mm. */
   width: number;
   height: number;
@@ -32,8 +38,15 @@ export interface ModelOptions {
   roadScale: number;
   /** Thickness of each stacked level, in mm. */
   waterThickness: number;
+  parkThickness: number;
   roadThickness: number;
   landThickness: number;
+  parks: boolean;
+  blocks: BlockStyle;
+  /** Height of the tallest blocks or buildings above the flat ones, in mm. */
+  reliefHeight: number;
+  /** Thickness of the material used for cut sheets, in mm. */
+  sheetThickness: number;
   label?: Label;
 }
 
@@ -47,6 +60,9 @@ export interface Road {
 export interface MapFeatures {
   water: Line[];
   waterways: Line[];
+  parks: Line[];
+  /** Footprints sharing a height, in real metres. */
+  buildings: { height: number; rings: Line[] }[];
   roads: Road[];
   metersPerMm: number;
 }
@@ -56,11 +72,20 @@ export interface MeshData {
   indices: Uint32Array;
 }
 
+/** Flat drawing of one sheet to be laser or die cut, in mm with y growing upwards. */
+export interface Sheet {
+  level: Level;
+  cuts: Line[];
+  engraving: Line[];
+  /** Separate pieces the sheet falls into once cut. */
+  pieces: number;
+}
+
 export interface CityModel {
-  /** One watertight piece, for single-filament printers. */
-  solid: MeshData;
-  /** The same piece split by colour, for multi-filament printers. */
-  water: MeshData;
-  roads: MeshData;
-  land: MeshData;
+  /** The assembled piece split by colour, for the preview and multi-filament printers. */
+  levels: Record<Level, MeshData>;
+  /** What has to be 3D printed, as one watertight mesh. Absent when everything is cut. */
+  printed?: MeshData;
+  /** What has to be cut, bottom to top. */
+  sheets: Sheet[];
 }

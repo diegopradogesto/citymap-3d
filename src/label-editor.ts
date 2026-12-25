@@ -3,10 +3,10 @@ import latinUrl from '@fontsource/oswald/files/oswald-latin-700-normal.woff?url'
 import latinExtUrl from '@fontsource/oswald/files/oswald-latin-ext-700-normal.woff?url';
 import cyrillicUrl from '@fontsource/oswald/files/oswald-cyrillic-700-normal.woff?url';
 import { parseFont, placeLabel, shapeLabel, unsupportedCharacters } from './core/label';
-import { FRAME_WIDTH } from './core/model';
+import { frameWidth } from './core/model';
 import type { Label, ModelOptions } from './core/types';
 
-type Piece = Pick<ModelOptions, 'width' | 'height' | 'shape' | 'frame'>;
+type Piece = Pick<ModelOptions, 'width' | 'height' | 'shape' | 'frame' | 'build'>;
 
 let fontsRequest: Promise<Font[]> | undefined;
 function loadFonts(): Promise<Font[]> {
@@ -35,7 +35,7 @@ export async function createLabel(
   const missing = unsupportedCharacters(text, fonts);
   if (missing.length) throw new Error(`El rótulo no admite estos caracteres: ${missing.join(' ')}`);
   const shape = shapeLabel(text, capHeight, fonts);
-  return shape && placeLabel(shape, position.u, position.v, piece, FRAME_WIDTH);
+  return shape && placeLabel(shape, position.u, position.v, piece, frameWidth(piece));
 }
 
 /** Draws the label over the selection, at the same scale and place it will have in the piece. */

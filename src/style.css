@@ -29,7 +29,6 @@ label.check { display: flex; align-items: center; gap: 8px; }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.columns.three { grid-template-columns: repeat(3, 1fr); }
 fieldset.stack > * + * { margin-top: 10px; }
 #label-help { margin-bottom: 0; color: var(--muted); }
 .row { display: flex; gap: 8px; }
@@ -52,6 +51,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #status { min-height: 1.45em; margin-top: 12px; }
 #status.error { color: #a32318; }
+#downloads > div { display: grid; gap: 8px; }
 #downloads { display: grid; gap: 8px; margin-top: 8px; }
 #downloads p { margin: 0 0 8px; }
 #credits { margin: 24px 0 0; font-size: 13px; color: var(--muted); }

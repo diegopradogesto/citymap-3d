@@ -29,6 +29,14 @@
       </form>
 
       <form id="settings">
+        <label>
+          Cómo lo vas a hacer
+          <select name="build">
+            <option value="print">Todo impreso en 3D</option>
+            <option value="hybrid">Láminas cortadas y manzanas en 3D</option>
+            <option value="cut">Todo en láminas cortadas</option>
+          </select>
+        </label>
         <fieldset class="columns">
           <legend>Tamaño de la pieza</legend>
           <label>Ancho (mm)<input name="width" type="number" min="40" max="400" value="150" required /></label>
@@ -73,10 +81,25 @@
           </div>
           <p id="label-help" hidden>También puedes arrastrarlo sobre el mapa.</p>
         </fieldset>
-        <label class="check"><input name="frame" type="checkbox" checked /> Marco alrededor</label>
-        <fieldset class="columns three">
+        <div class="columns" data-builds="print hybrid">
+          <label>
+            Manzanas
+            <select name="blocks">
+              <option value="flat">Lisas</option>
+              <option value="relief">Con relieve</option>
+              <option value="buildings">Edificios</option>
+            </select>
+          </label>
+          <label id="relief-height">
+            Relieve (mm)<input name="reliefHeight" type="number" min="0.8" max="40" step="0.4" value="4.8" required />
+          </label>
+        </div>
+        <label class="check"><input name="parks" type="checkbox" checked /> Parques y bosques</label>
+        <label class="check" data-builds="print"><input name="frame" type="checkbox" checked /> Marco alrededor</label>
+        <fieldset class="columns">
           <legend>Colores</legend>
           <label>Agua<input name="waterColor" type="color" value="#2f5d7c" /></label>
+          <label>Parques<input name="parksColor" type="color" value="#7d9463" /></label>
           <label>Calles<input name="roadsColor" type="color" value="#f3efe6" /></label>
           <label>Manzanas<input name="landColor" type="color" value="#c79a63" /></label>
         </fieldset>
@@ -86,9 +109,14 @@
             Grosor de las calles
             <input name="roadScale" type="range" min="0.6" max="2" step="0.1" value="1" />
           </label>
-          <fieldset class="columns three">
+          <label data-builds="hybrid cut">
+            Grosor de las láminas (mm)
+            <input name="sheetThickness" type="number" min="0.2" max="10" step="0.1" value="2" required />
+          </label>
+          <fieldset class="columns" data-builds="print">
             <legend>Espesor por nivel (mm)</legend>
             <label>Agua<input name="waterThickness" type="number" min="0.6" max="10" step="0.2" value="1.6" required /></label>
+            <label>Parques<input name="parkThickness" type="number" min="0.2" max="10" step="0.2" value="0.6" required /></label>
             <label>Calles<input name="roadThickness" type="number" min="0.2" max="10" step="0.2" value="0.8" required /></label>
             <label>Manzanas<input name="landThickness" type="number" min="0.2" max="10" step="0.2" value="1.2" required /></label>
           </fieldset>
@@ -99,10 +127,16 @@
       <p id="status" role="status"></p>
 
       <section id="downloads" hidden>
+        <div id="print-downloads">
         <button id="download-stl" class="primary" type="button">Descargar STL</button>
         <p id="stl-help"></p>
         <button id="download-3mf" type="button">Descargar 3MF multicolor</button>
-        <p>Tres partes ya alineadas, para impresoras con cambio automático de filamento.</p>
+        <p>Partes ya alineadas, para impresoras con cambio automático de filamento.</p>
+        </div>
+        <div id="kit-downloads">
+          <button id="download-kit" class="primary" type="button">Descargar kit</button>
+          <p id="kit-help"></p>
+        </div>
       </section>
 
       <p id="credits">

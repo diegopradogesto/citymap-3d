@@ -67,10 +67,10 @@ export function placeLabel(
   shape: LabelShape,
   u: number,
   v: number,
-  piece: Pick<ModelOptions, 'width' | 'height' | 'shape' | 'frame'>,
-  frameWidth: number,
+  piece: Pick<ModelOptions, 'width' | 'height' | 'shape'>,
+  border: number,
 ): Label {
-  const inset = (piece.frame ? frameWidth : 0) + FRAME_CLEARANCE;
+  const inset = border + FRAME_CLEARANCE;
   const halfWidth = piece.width / 2 - inset;
   const halfHeight = piece.height / 2 - inset;
   const round = piece.shape === 'circle';

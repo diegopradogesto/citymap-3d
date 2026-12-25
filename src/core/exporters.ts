@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import type { MeshData } from './types';
+import type { Line, MeshData, Sheet } from './types';
 
 export interface ColoredPart {
   name: string;
@@ -80,6 +80,46 @@ export function to3mf(parts: ColoredPart[]): Uint8Array<ArrayBuffer> {
     ),
     '3D/3dmodel.model': strToU8(model),
   }) as Uint8Array<ArrayBuffer>;
+}
+
+/** Red hairlines are cuts and blue areas are engravings, the usual convention of cutting services. */
+export function toSvg(sheet: Sheet, width: number, height: number): string {
+  const path = (contours: Line[]) =>
+    contours.map((contour) => `M${contour.map(([x, y]) => `${mm(x)} ${mm(height - y)}`).join('L')}Z`).join('');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}mm" height="${height}mm" viewBox="0 0 ${width} ${height}">` +
+    `<path id="cut" fill="none" stroke="#ff0000" stroke-width="0.05" d="${path(sheet.cuts)}"/>` +
+    (sheet.engraving.length ? `<path id="engrave" fill="#0000ff" d="${path(sheet.engraving)}"/>` : '') +
+    '</svg>'
+  );
+}
+
+/** Minimal AutoCAD R12 drawing in millimetres, with cuts and engravings on their own layers. */
+export function toDxf(sheet: Sheet): string {
+  const polylines = (contours: Line[], layer: string, color: number) =>
+    contours.map((contour) =>
+      [
+        `0\nPOLYLINE\n8\n${layer}\n62\n${color}\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0`,
+        ...contour.map(([x, y]) => `0\nVERTEX\n8\n${layer}\n10\n${mm(x)}\n20\n${mm(y)}\n30\n0`),
+        `0\nSEQEND\n8\n${layer}`,
+      ].join('\n'),
+    );
+  return [
+    '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n0\nENDSEC',
+    '0\nSECTION\n2\nENTITIES',
+    ...polylines(sheet.cuts, 'CUT', 1),
+    ...polylines(sheet.engraving, 'ENGRAVE', 5),
+    '0\nENDSEC\n0\nEOF\n',
+  ].join('\n');
+}
+
+export function toZip(files: Record<string, string | Uint8Array>): Uint8Array<ArrayBuffer> {
+  const entries = Object.entries(files).map(([name, data]) => [name, typeof data === 'string' ? strToU8(data) : data]);
+  return zipSync(Object.fromEntries(entries)) as Uint8Array<ArrayBuffer>;
+}
+
+function mm(value: number): string {
+  return String(Number(value.toFixed(3)));
 }
 
 function num(value: number): string {

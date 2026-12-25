@@ -4,7 +4,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { to3mf, toStl } from './core/exporters';
 import { areaWidthMeters, mercatorX, mercatorY } from './core/geo';
-import type { Area, CityModel, ModelOptions, RoadDetail, Shape } from './core/types';
+import type { Area, BlockStyle, Build, CityModel, ModelOptions, RoadDetail, Shape } from './core/types';
+import { createKit } from './kit';
 import { createLabel, drawLabel } from './label-editor';
 import { Preview, type Palette } from './preview';
 import type { WorkerRequest, WorkerResponse } from './worker';
@@ -43,12 +44,13 @@ let labelRequest = 0;
 let generation = 0;
 let preview: Preview | undefined;
 let worker: Worker | undefined;
-let result: { model: CityModel; fileName: string } | undefined;
+let result: { model: CityModel; options: ModelOptions; fileName: string } | undefined;
 
 function readOptions(): ModelOptions {
   const data = new FormData(settings);
   const number = (name: string) => Number(data.get(name));
   return {
+    build: data.get('build') as Build,
     width: number('width'),
     height: number('height'),
     shape: data.get('shape') as Shape,
@@ -56,15 +58,20 @@ function readOptions(): ModelOptions {
     roadDetail: data.get('roadDetail') as RoadDetail,
     roadScale: number('roadScale'),
     waterThickness: number('waterThickness'),
+    parkThickness: number('parkThickness'),
     roadThickness: number('roadThickness'),
     landThickness: number('landThickness'),
+    parks: data.has('parks'),
+    blocks: data.get('blocks') as BlockStyle,
+    reliefHeight: number('reliefHeight'),
+    sheetThickness: number('sheetThickness'),
   };
 }
 
 function readPalette(): Palette {
   const data = new FormData(settings);
   const color = (name: string) => String(data.get(name));
-  return { water: color('waterColor'), roads: color('roadsColor'), land: color('landColor') };
+  return { water: color('waterColor'), parks: color('parksColor'), roads: color('roadsColor'), land: color('landColor') };
 }
 
 function selectedArea(): Area {
@@ -94,6 +101,15 @@ function layoutSelection(): void {
 function updateScale(): void {
   const kilometers = areaWidthMeters(selectedArea()) / 1000;
   byId('scale').textContent = `${kilometers.toLocaleString('es', { maximumSignificantDigits: 2 })} km de ancho`;
+}
+
+/** Shows only the settings that affect the chosen way of making the piece. */
+function updateVisibility(): void {
+  const { build, blocks } = readOptions();
+  for (const element of settings.querySelectorAll<HTMLElement>('[data-builds]')) {
+    element.hidden = !element.dataset.builds!.split(' ').includes(build);
+  }
+  byId('relief-height').hidden = build === 'cut' || blocks === 'flat';
 }
 
 function requestLabel(options: ModelOptions) {
@@ -185,12 +201,15 @@ async function generate(): Promise<void> {
     if (data.type === 'progress') return setStatus(data.message);
     if (data.type === 'error') return fail(data.message);
     finish();
-    result = { model: data.model, fileName };
+    result = { model: data.model, options, fileName };
     showPreview(true);
     preview ??= new Preview(byId('preview'), readPalette());
     preview.setPalette(readPalette());
     preview.show(data.model, options.width, options.height);
     byId('stl-help').textContent = colorChangeHelp(options);
+    byId('print-downloads').hidden = options.build !== 'print';
+    byId('kit-downloads').hidden = options.build === 'print';
+    byId('kit-help').textContent = kitHelp(data.model, options);
     downloads.hidden = false;
     setStatus('Modelo listo.');
     stage.scrollIntoView({ block: 'nearest' });
@@ -198,14 +217,28 @@ async function generate(): Promise<void> {
   job.postMessage({ area, options } satisfies WorkerRequest);
 }
 
-function colorChangeHelp({ waterThickness, roadThickness }: ModelOptions): string {
-  const layerAfter = (z: number) => Math.round(z / LAYER_HEIGHT) + 1;
+function colorChangeHelp({ waterThickness, parkThickness, roadThickness, parks }: ModelOptions): string {
   const mm = (z: number) => z.toLocaleString('es', { maximumFractionDigits: 1 });
-  const roadTop = waterThickness + roadThickness;
+  const change = (name: string, z: number) => `${Math.round(z / LAYER_HEIGHT) + 1} (${name}, desde ${mm(z)} mm)`;
+  const parkTop = waterThickness + (parks ? parkThickness : 0);
+  const changes = [
+    ...(parks ? [change('parques', waterThickness)] : []),
+    change('calles', parkTop),
+    change('manzanas', parkTop + roadThickness),
+  ];
   return (
-    `Una sola pieza, sin soportes. Para los tres colores, imprime a ${mm(LAYER_HEIGHT)} mm por capa y añade ` +
-    `en el laminador una pausa para cambiar el filamento al empezar la capa ${layerAfter(waterThickness)} ` +
-    `(calles, desde ${mm(waterThickness)} mm) y la ${layerAfter(roadTop)} (manzanas, desde ${mm(roadTop)} mm).`
+    `Una sola pieza, sin soportes. Para imprimirla en ${changes.length + 1} colores, usa capas de ` +
+    `${mm(LAYER_HEIGHT)} mm y añade en el laminador una pausa para cambiar el filamento al empezar cada una de ` +
+    `estas capas: ${changes.join('; ')}.`
+  );
+}
+
+function kitHelp({ sheets, printed }: CityModel, { sheetThickness }: ModelOptions): string {
+  const loose = sheets.reduce((total, sheet) => total + sheet.pieces - 1, 0);
+  return (
+    `${sheets.length} láminas de ${sheetThickness.toLocaleString('es')} mm para cortar, en SVG y DXF` +
+    `${printed ? ', más el STL de las manzanas' : ''} y las instrucciones de montaje. ` +
+    (loose ? `Al cortar salen ${loose} piezas sueltas que hay que colocar a mano.` : 'Cada lámina sale de una pieza.')
   );
 }
 
@@ -248,6 +281,7 @@ settings.addEventListener('input', (event) => {
     labelPosition = { u, v };
   }
   discardModel();
+  updateVisibility();
   layoutSelection();
   void updateLabel();
 });
@@ -286,18 +320,22 @@ labelElement.addEventListener('pointerdown', (event) => {
 
 byId('back').addEventListener('click', () => showPreview(false));
 byId('download-stl').addEventListener('click', () => {
-  if (result) download(toStl(result.model.solid), `${result.fileName}.stl`, 'model/stl');
+  if (result?.model.printed) download(toStl(result.model.printed), `${result.fileName}.stl`, 'model/stl');
 });
 byId('download-3mf').addEventListener('click', () => {
   if (!result) return;
   const { model, fileName } = result;
   const palette = readPalette();
-  const parts = (['water', 'roads', 'land'] as const).map((level) => ({
+  const parts = (['water', 'parks', 'roads', 'land'] as const).map((level) => ({
     name: level,
     color: palette[level],
-    mesh: model[level],
+    mesh: model.levels[level],
   }));
   download(to3mf(parts), `${fileName}.3mf`, 'model/3mf');
+});
+
+byId('download-kit').addEventListener('click', () => {
+  if (result) download(createKit(result.model, result.options), `${result.fileName}_kit.zip`, 'application/zip');
 });
 
 map.on('move', updateScale);
@@ -306,4 +344,5 @@ map.on('movestart', () => {
 });
 new ResizeObserver(layoutSelection).observe(stage);
 applyPalette();
+updateVisibility();
 void updateLabel();

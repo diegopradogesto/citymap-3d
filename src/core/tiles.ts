@@ -5,6 +5,7 @@ import type { Area, Line, MapFeatures, Point } from './types';
 
 const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
 const PARALLEL_DOWNLOADS = 8;
+const PARK_KINDS = new Set(['park', 'garden', 'recreation_ground', 'village_green', 'golf_course']);
 
 /** Downloads OpenStreetMap data (OpenMapTiles schema) for an area, projected to a piece `widthMm` wide. */
 export async function loadFeatures(
@@ -19,6 +20,8 @@ export async function loadFeatures(
     water: [],
     waterways: [],
     roads: [],
+    parks: [],
+    buildings: [],
     metersPerMm: areaWidthMeters(area) / widthMm,
   };
 
@@ -97,6 +100,15 @@ export function decodeTile(
   read('waterway', (feature, lines) => {
     const kind = feature.properties.class;
     if (feature.type === 2 && (kind === 'river' || kind === 'canal')) out.waterways.push(...lines);
+  });
+  read('landcover', (feature, rings) => {
+    const { class: cover, subclass } = feature.properties;
+    if (feature.type === 3 && (cover === 'wood' || PARK_KINDS.has(String(subclass)))) out.parks.push(...rings);
+  });
+  read('building', (feature, rings) => {
+    const height = Number(feature.properties.render_height);
+    // Hidden outlines are already described by their more detailed parts.
+    if (feature.type === 3 && height > 0 && !feature.properties.hide_3d) out.buildings.push({ height, rings });
   });
   read('transportation', (feature, lines) => {
     if (feature.type !== 2) return;
