@@ -172,19 +172,23 @@ export function buildModel(wasm: ManifoldToplevel, features: MapFeatures, option
       });
     }
 
-    const result: { section: CrossSection; top: number }[] = [];
     const buildable = dry.subtract(roads).subtract(surroundings);
+    const outline = (shape: CrossSection): CrossSection =>
+      options.blocks === 'buildings'
+        ? shape.offset(BUILDING_SEAL, 'Miter').offset(-BUILDING_SEAL, 'Miter').intersect(buildable)
+        : shape;
+    // The minimum size applies to the footprint: a slim tower on a big enough base is fine.
+    const footprint = printable(wasm, outline(CrossSection.union([none, ...groups.flat()])), minBlock);
+
+    const result: { section: CrossSection; top: number }[] = [];
     let taller = none;
     for (let i = layerCount; i >= 0; i--) {
       if (!groups[i].length) continue;
       taller = CrossSection.union([taller, ...groups[i]]);
-      const shape =
-        options.blocks === 'buildings'
-          ? taller.offset(BUILDING_SEAL, 'Miter').offset(-BUILDING_SEAL, 'Miter').intersect(buildable)
-          : taller;
       // Whatever is above must be fully supported, or it would enclose hollow pockets.
       const above = result.length ? result[0].section : none;
-      result.unshift({ section: weld(wasm, printable(wasm, shape, minBlock).add(above)), top: options.landThickness + i * layerHeight });
+      const section = weld(wasm, printable(wasm, outline(taller)).intersect(footprint).add(above));
+      result.unshift({ section, top: options.landThickness + i * layerHeight });
     }
     return result.filter(({ section }) => section.area() > 0);
   }
