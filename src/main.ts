@@ -2,10 +2,9 @@ import { Map as MapLibreMap, NavigationControl, setWorkerUrl } from 'maplibre-gl
 import mapWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
-import { to3mf, toStl } from './core/exporters';
 import { areaWidthMeters, mercatorX, mercatorY } from './core/geo';
 import type { Area, BlockStyle, Build, CityModel, ModelOptions, RoadDetail, Shape } from './core/types';
-import { createKit } from './kit';
+import { listPieces, zipPieces, type KitPiece } from './kit';
 import { createLabel, drawLabel } from './label-editor';
 import { Preview, type Palette } from './preview';
 import type { WorkerRequest, WorkerResponse } from './worker';
@@ -44,7 +43,7 @@ let labelRequest = 0;
 let generation = 0;
 let preview: Preview | undefined;
 let worker: Worker | undefined;
-let result: { model: CityModel; options: ModelOptions; fileName: string } | undefined;
+let result: { pieces: KitPiece[]; options: ModelOptions; fileName: string } | undefined;
 
 function readOptions(): ModelOptions {
   const data = new FormData(settings);
@@ -201,18 +200,16 @@ async function generate(): Promise<void> {
     if (data.type === 'progress') return setStatus(data.message);
     if (data.type === 'error') return fail(data.message);
     finish();
-    result = { model: data.model, options, fileName };
+    result = { pieces: listPieces(data.model, options, readPalette), options, fileName };
     showPreview(true);
     preview ??= new Preview(byId('preview'), readPalette());
     preview.setPalette(readPalette());
     preview.show(data.model, options.width, options.height);
-    byId('stl-help').textContent = colorChangeHelp(options);
-    byId('print-downloads').hidden = options.build !== 'print';
-    byId('kit-downloads').hidden = options.build === 'print';
-    byId('kit-help').textContent = kitHelp(data.model, options);
-    downloads.hidden = false;
+    showDownloads(data.model, options);
     setStatus('Modelo listo.');
-    stage.scrollIntoView({ block: 'nearest' });
+    // Brings both the 3D view and the downloads below it into sight.
+    stage.scrollIntoView({ block: 'start' });
+    document.querySelector('aside')!.scrollTop = 0;
   };
   job.postMessage({ area, options } satisfies WorkerRequest);
 }
@@ -227,19 +224,45 @@ function colorChangeHelp({ waterThickness, parkThickness, roadThickness, parks }
     change('manzanas', parkTop + roadThickness),
   ];
   return (
-    `Una sola pieza, sin soportes. Para imprimirla en ${changes.length + 1} colores, usa capas de ` +
+    `Descarga el STL. Para imprimirlo en ${changes.length + 1} colores, usa capas de ` +
     `${mm(LAYER_HEIGHT)} mm y añade en el laminador una pausa para cambiar el filamento al empezar cada una de ` +
     `estas capas: ${changes.join('; ')}.`
   );
 }
 
-function kitHelp({ sheets, printed }: CityModel, { sheetThickness }: ModelOptions): string {
-  const loose = sheets.reduce((total, sheet) => total + sheet.pieces - 1, 0);
-  return (
-    `${sheets.length} láminas de ${sheetThickness.toLocaleString('es')} mm para cortar, en SVG y DXF` +
-    `${printed ? ', más el STL de las manzanas' : ''} y las instrucciones de montaje. ` +
-    (loose ? `Al cortar salen ${loose} piezas sueltas que hay que colocar a mano.` : 'Cada lámina sale de una pieza.')
+function showDownloads(model: CityModel, options: ModelOptions): void {
+  const { pieces, fileName } = result!;
+  byId('pieces').replaceChildren(
+    ...pieces.map(({ title, detail, files }) => {
+      const item = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = title;
+      const description = document.createElement('p');
+      description.textContent = detail[0].toUpperCase() + detail.slice(1);
+      const buttons = document.createElement('div');
+      buttons.className = 'row';
+      for (const file of files) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = file.format;
+        button.setAttribute('aria-label', `Descargar ${title} en ${file.format}`);
+        button.addEventListener('click', () => download(file.data(), `${fileName}_${file.name}`, file.type));
+        buttons.append(button);
+      }
+      item.append(name, description, buttons);
+      return item;
+    }),
   );
+  byId('download-zip').hidden = !model.sheets.length;
+  byId('single-color').hidden = options.build !== 'print';
+  byId('color-change').textContent = colorChangeHelp(options);
+  byId('download-help').textContent = [
+    model.printed ? 'El 3MF lleva las partes separadas, para elegir el filamento de cada una. El STL es una sola pieza.' : '',
+    model.sheets.length ? 'SVG y DXF son el mismo dibujo: usa el que te pida el taller. El ZIP incluye las instrucciones.' : '',
+  ]
+    .join(' ')
+    .trim();
+  downloads.hidden = false;
 }
 
 function download(data: Uint8Array<ArrayBuffer>, fileName: string, type: string): void {
@@ -247,7 +270,8 @@ function download(data: Uint8Array<ArrayBuffer>, fileName: string, type: string)
   link.href = URL.createObjectURL(new Blob([data], { type }));
   link.download = fileName;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  // Phones ask before saving, so the file must outlive the time it takes to answer.
+  setTimeout(() => URL.revokeObjectURL(link.href), 300_000);
 }
 
 async function searchPlace(query: string): Promise<void> {
@@ -319,23 +343,8 @@ labelElement.addEventListener('pointerdown', (event) => {
 });
 
 byId('back').addEventListener('click', () => showPreview(false));
-byId('download-stl').addEventListener('click', () => {
-  if (result?.model.printed) download(toStl(result.model.printed), `${result.fileName}.stl`, 'model/stl');
-});
-byId('download-3mf').addEventListener('click', () => {
-  if (!result) return;
-  const { model, fileName } = result;
-  const palette = readPalette();
-  const parts = (['water', 'parks', 'roads', 'land'] as const).map((level) => ({
-    name: level,
-    color: palette[level],
-    mesh: model.levels[level],
-  }));
-  download(to3mf(parts), `${fileName}.3mf`, 'model/3mf');
-});
-
-byId('download-kit').addEventListener('click', () => {
-  if (result) download(createKit(result.model, result.options), `${result.fileName}_kit.zip`, 'application/zip');
+byId('download-zip').addEventListener('click', () => {
+  if (result) download(zipPieces(result.pieces, result.options), `${result.fileName}_kit.zip`, 'application/zip');
 });
 
 map.on('move', updateScale);

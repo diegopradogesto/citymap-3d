@@ -20,6 +20,17 @@
         <p>Encuadra una zona y conviértela en un relieve listo para imprimir en 3D.</p>
       </header>
 
+      <section id="downloads" aria-labelledby="downloads-title" hidden>
+        <h2 id="downloads-title">Descargar</h2>
+        <ul id="pieces"></ul>
+        <button id="download-zip" class="primary" type="button">Descargar todo (ZIP)</button>
+        <p id="download-help"></p>
+        <details id="single-color">
+          <summary>¿Tu impresora solo carga un color?</summary>
+          <p id="color-change"></p>
+        </details>
+      </section>
+
       <form id="search">
         <label for="query">Buscar un lugar</label>
         <div class="row">
@@ -125,19 +136,6 @@
       </form>
 
       <p id="status" role="status"></p>
-
-      <section id="downloads" hidden>
-        <div id="print-downloads">
-        <button id="download-stl" class="primary" type="button">Descargar STL</button>
-        <p id="stl-help"></p>
-        <button id="download-3mf" type="button">Descargar 3MF multicolor</button>
-        <p>Partes ya alineadas, para impresoras con cambio automático de filamento.</p>
-        </div>
-        <div id="kit-downloads">
-          <button id="download-kit" class="primary" type="button">Descargar kit</button>
-          <p id="kit-help"></p>
-        </div>
-      </section>
 
       <p id="credits">
         Datos © <a href="https://www.openstreetmap.org/copyright">colaboradores de OpenStreetMap</a>, servidos por

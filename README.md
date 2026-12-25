@@ -19,12 +19,12 @@ npm run dev
 
 ### Todo impreso en 3D
 
-- **STL**: una sola pieza, sin soportes. Como cada color ocupa sus propias capas, se imprime a varios colores con cualquier impresora pausando para cambiar el filamento. La app indica en qué capas.
-- **3MF multicolor**: partes alineadas, para impresoras con cambio automático de filamento.
+- **3MF:** agua, parques, calles y manzanas son partes separadas y alineadas, para darle a cada una un filamento de la impresora. Son 4 colores como máximo.
+- **STL:** una sola pieza, sin soportes. Como cada color ocupa sus propias capas, se imprime a varios colores con cualquier impresora pausando para cambiar el filamento. La app indica en qué capas.
 
 ### Láminas cortadas
 
-El kit trae cada lámina en SVG y DXF a escala real, el STL de las manzanas (si se imprimen) y las instrucciones de montaje. De abajo arriba: agua, parques, manzanas y calles. Las calles forman una rejilla que cae entre las manzanas, para no tener que colocarlas una a una.
+Cada lámina se descarga en SVG o DXF a escala real, y las manzanas impresas en 3MF o STL. El ZIP lo reúne todo con las instrucciones de montaje. De abajo arriba: agua, parques, manzanas y calles. Las calles forman una rejilla que cae entre las manzanas, para no tener que colocarlas una a una.
 
 - **Láminas cortadas y manzanas en 3D:** deja 0,15 mm de holgura por lado entre calles y manzanas.
 - **Todo en láminas cortadas:** las manzanas son una lámina lisa más.

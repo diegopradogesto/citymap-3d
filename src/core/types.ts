@@ -81,11 +81,19 @@ export interface Sheet {
   pieces: number;
 }
 
+/** `base` is the thin plate that joins the blocks when streets are a cut sheet. */
+export interface PrintedPart {
+  kind: Level | 'base';
+  mesh: MeshData;
+}
+
 export interface CityModel {
   /** The assembled piece split by colour, for the preview and multi-filament printers. */
   levels: Record<Level, MeshData>;
   /** What has to be 3D printed, as one watertight mesh. Absent when everything is cut. */
   printed?: MeshData;
+  /** The printed piece split so that each part can have its own filament. */
+  parts: PrintedPart[];
   /** What has to be cut, bottom to top. */
   sheets: Sheet[];
 }

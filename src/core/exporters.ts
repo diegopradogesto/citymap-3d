@@ -30,6 +30,13 @@ export function toStl({ positions, indices }: MeshData): Uint8Array<ArrayBuffer>
   return new Uint8Array(buffer);
 }
 
+/**
+ * Assigns one filament slot per part in OrcaSlicer and Bambu Studio, which ignore standard 3MF colours for this.
+ * The backslash is deliberate: with a regular slash, Bambu Studio takes the file for one of its own projects and
+ * skips the dialog that matches colours to the loaded filaments.
+ */
+const FILAMENT_SETTINGS_PATH = 'Metadata\\model_settings.config';
+
 /** One object made of several coloured parts, so slicers keep them aligned and can assign a filament to each. */
 export function to3mf(parts: ColoredPart[]): Uint8Array<ArrayBuffer> {
   const printableParts = parts.filter((part) => part.mesh.indices.length > 0);
@@ -63,6 +70,17 @@ export function to3mf(parts: ColoredPart[]): Uint8Array<ArrayBuffer> {
     `<object id="${assemblyId}" name="citymap" type="model"><components>${components}</components></object>` +
     `</resources><build><item objectid="${assemblyId}"/></build></model>`;
 
+  const setting = (key: string, value: string | number) => `<metadata key="${key}" value="${value}"/>`;
+  const filaments =
+    `<?xml version="1.0" encoding="UTF-8"?><config><object id="${assemblyId}">${setting('name', 'citymap')}` +
+    printableParts
+      .map(
+        (part, i) =>
+          `<part id="${i + 2}" subtype="normal_part">${setting('name', part.name)}${setting('extruder', i + 1)}</part>`,
+      )
+      .join('') +
+    '</object></config>';
+
   return zipSync({
     '[Content_Types].xml': strToU8(
       '<?xml version="1.0" encoding="UTF-8"?>' +
@@ -79,6 +97,7 @@ export function to3mf(parts: ColoredPart[]): Uint8Array<ArrayBuffer> {
         '</Relationships>',
     ),
     '3D/3dmodel.model': strToU8(model),
+    [FILAMENT_SETTINGS_PATH]: strToU8(filaments),
   }) as Uint8Array<ArrayBuffer>;
 }
 

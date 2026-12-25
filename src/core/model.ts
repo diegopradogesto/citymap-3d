@@ -9,10 +9,12 @@ import type {
   MeshData,
   ModelOptions,
   Point,
+  PrintedPart,
   RoadDetail,
   Sheet,
 } from './types';
 
+const LEVELS: Level[] = ['water', 'parks', 'roads', 'land'];
 const PRINTED_FRAME = 3;
 const SHEET_BORDER = 5;
 /** Thinnest wall worth printing with a 0.4 mm nozzle. */
@@ -232,7 +234,9 @@ export function buildModel(wasm: ManifoldToplevel, features: MapFeatures, option
       lowest.extrude(roadTop + options.landThickness),
       land,
     ]);
-    return { levels: meshesOf(levels), printed: meshOf(printed), sheets: [] };
+    const meshes = meshesOf(levels);
+    const parts = LEVELS.map((level) => ({ kind: level, mesh: meshes[level] })).filter(({ mesh }) => mesh.indices.length);
+    return { levels: meshes, printed: meshOf(printed), parts, sheets: [] };
   }
 
   function assembleSheets(): CityModel {
@@ -253,14 +257,19 @@ export function buildModel(wasm: ManifoldToplevel, features: MapFeatures, option
     // Buildings standing on their own keep the shape of the carrier below them.
     const carrierThickness = carrierTop - parksTop;
     const footings = blocks.intersect(carrier).extrude(sheet + options.landThickness);
-    const blocksMesh = flat
-      ? carrier.extrude(carrierThickness)
-      : Manifold.union([
-          carrier.extrude(carrierThickness),
-          ...[footings, ...stack(sheet + options.landThickness, carrier)].map((solid) =>
-            solid.translate([0, 0, carrierThickness]),
-          ),
-        ]);
+    const plateMesh = carrier.extrude(carrierThickness);
+    const raised = Manifold.union([footings, ...stack(sheet + options.landThickness, carrier)]).translate([
+      0,
+      0,
+      carrierThickness,
+    ]);
+    const blocksMesh = flat ? plateMesh : Manifold.union([plateMesh, raised]);
+    const parts: PrintedPart[] = flat
+      ? []
+      : [
+          { kind: 'base', mesh: meshOf(plateMesh) },
+          { kind: 'land', mesh: meshOf(raised) },
+        ];
 
     const levels = {
       water: plate.extrude(sheet),
@@ -275,7 +284,7 @@ export function buildModel(wasm: ManifoldToplevel, features: MapFeatures, option
     if (options.parks) sheets.push(sheetOf('parks', base));
     if (flat) sheets.push(sheetOf('land', carrier));
     sheets.push(sheetOf('roads', lattice, label?.letters.toPolygons()));
-    return { levels: meshesOf(levels), printed: flat ? undefined : meshOf(blocksMesh), sheets };
+    return { levels: meshesOf(levels), printed: flat ? undefined : meshOf(blocksMesh), parts, sheets };
   }
 
   function labelSections({ contours, width: w, height: h, x, y }: Label) {

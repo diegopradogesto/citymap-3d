@@ -143,6 +143,8 @@ describe('cut sheets', () => {
     const model = buildModel(wasm, city, { ...options, build: 'hybrid', parks: true });
     expect(model.sheets.map((sheet) => [sheet.level, sheet.pieces])).toEqual([['water', 1], ['parks', 1], ['roads', 1]]);
     expect(isWatertight(model.printed!)).toBe(true);
+    expect(model.parts.map((part) => part.kind)).toEqual(['base', 'land']);
+    expect(volume(model.parts[0].mesh) + volume(model.parts[1].mesh)).toBeCloseTo(volume(model.printed!), 0);
 
     // Where streets are, printed blocks must not reach.
     const lattice = new wasm.CrossSection(model.sheets[2].cuts).extrude(1.9);
@@ -259,6 +261,8 @@ describe('exporters', () => {
     ]));
     const xml = strFromU8(files['3D/3dmodel.model']);
     expect(xml).toContain('displaycolor="#112233FF"');
+    const settings = strFromU8(files['Metadata\\model_settings.config']);
+    expect([...settings.matchAll(/key="extruder" value="(\d)"/g)].map((match) => match[1])).toEqual(['1', '2']);
     expect(xml.match(/<triangle /g)!.length).toBe((model.levels.water.indices.length + model.levels.land.indices.length) / 3);
   });
 });
